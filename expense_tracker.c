@@ -2,57 +2,32 @@
 #include <string.h>
 
 /*
-    Константи (макроси)
-    ------------------
-    Използваме #define вместо "магически числа" в кода,
-    за да:
-    - подобрим четимостта
-    - улесним бъдещи промени
+Защо използвах #define?
+За да не използвам "магически числа" в кода. Така ако искам промяна, я правя на едно място.
 */
-#define MAX_EXPENSES 1000        // Максимален брой разходи
-#define MAX_CATEGORY_LEN 30      // Максимална дължина на категория
-#define MAX_DESC_LEN 100         // Максимална дължина на описание
-#define DATA_FILE "expenses.txt" // Име на файла за запис/четене
+#define MAX_EXPENSES 1000
+#define MAX_CATEGORY_LEN 30
+#define MAX_DESC_LEN 100
+#define DATA_FILE "expenses.txt"
 
 /*
-    Структура Expense
-    -----------------
-    Структурата обединява няколко различни типа данни
-    в една логическа единица.
-
-    В случая: един разход се състои от:
-    - сума (float)
-    - категория (низ)
-    - описание (низ)
-
-    Това е класически пример за използване на struct,
-    изучаван в C.
+Защо използвах struct?
+Един разход има няколко свързани неща – сума, категория и описание. Struct ни позволява да ги държим заедно като една логическа единица.
 */
 typedef struct {
-    float amount;                         // Сума на разхода
-    char category[MAX_CATEGORY_LEN];      // Категория (Food, Rent и т.н.)
-    char description[MAX_DESC_LEN];       // Кратко описание
+    float amount;
+    char category[MAX_CATEGORY_LEN];
+    char description[MAX_DESC_LEN];
 } Expense;
 
 /*
-    Глобални променливи
-    ------------------
-    expenses      -> масив от разходи
-    expenseCount  -> реален брой въведени разходи
-
-    Глобални са, за да бъдат достъпни
-    от всички функции без нужда от
-    подаване като аргументи.
+Защо тези променливи са глобални?
+За да могат всички функции да имат достъп до разходите, без да ги подавам като аргументи.
 */
 Expense expenses[MAX_EXPENSES];
 int expenseCount = 0;
 
-/*
-    Декларации на функции
-    --------------------
-    Това позволява main() да бъде разположен
-    преди реалните дефиниции на функциите.
-*/
+/* Декларации на функции */
 void addExpense();
 void listExpenses();
 void saveExpensesToFile();
@@ -61,22 +36,15 @@ void analyzeExpenses();
 void filterByCategory();
 
 /*
-    main()
-    ------
-    Главната функция на програмата.
-
-    Съдържа:
-    - безкраен цикъл (while)
-    - меню
-    - switch-case за избор на действие
+Каква е ролята на main()?
+Това е началната точка на програмата. Тук има меню и се управлява логиката.
 */
 int main() {
     int choice;
 
     /*
-        При стартиране на програмата
-        автоматично зареждаме разходите
-        от файл (ако такъв съществува).
+Защо зареждам файла в началото?
+За да не се губят данните при рестарт на програмата.
     */
     loadExpensesFromFile();
 
@@ -92,9 +60,8 @@ int main() {
         scanf("%d", &choice);
 
         /*
-            switch-case е по-подходящ
-            от поредица от if-else при
-            менюта с фиксирани опции.
+Защо използвам switch?
+Защото менюто има фиксирани опции и switch прави кода по-четим.
         */
         switch (choice) {
             case 1:
@@ -114,8 +81,8 @@ int main() {
                 break;
             case 0:
                 /*
-                    При изход запазваме данните,
-                    за да не се загубят.
+Защо записвате при изход?
+За да не се загубят данните.
                 */
                 saveExpensesToFile();
                 printf("Goodbye!\n");
@@ -127,14 +94,13 @@ int main() {
 }
 
 /*
-    addExpense()
-    ------------
-    Добавя нов разход към масива expenses.
+    Функция за добавяне на разход
 */
 void addExpense() {
+
     /*
-        Проверка дали не сме достигнали
-        максималния капацитет на масива.
+Защо проверявам expenseCount?
+За да не излезем извън границите на масива и да избегнем грешки.
     */
     if (expenseCount >= MAX_EXPENSES) {
         printf("Expense limit reached!\n");
@@ -150,22 +116,19 @@ void addExpense() {
     scanf("%s", e.category);
 
     /*
-        fgets() се използва вместо scanf,
-        защото позволява въвеждане на интервали.
+Защо използвам fgets?
+Защото позволява въвежданена текст с интервали.
     */
     printf("Enter description: ");
-    getchar(); // Изчистваме '\n' от входния буфер
+    getchar(); // чисти входния буфер
     fgets(e.description, MAX_DESC_LEN, stdin);
 
     /*
-        Премахваме новия ред, който fgets добавя
+Какво прави този ред?
+Премахва '\n', който fgets добавя.
     */
     e.description[strcspn(e.description, "\n")] = '\0';
 
-    /*
-        Добавяме новия разход в масива
-        и увеличаваме брояча.
-    */
     expenses[expenseCount] = e;
     expenseCount++;
 
@@ -173,11 +136,14 @@ void addExpense() {
 }
 
 /*
-    listExpenses()
-    --------------
-    Показва всички записани разходи.
+    Показване на всички разходи
 */
 void listExpenses() {
+
+    /*
+Защо проверявам дали има разходи?
+За да не обхождаме празен масив.
+    */
     if (expenseCount == 0) {
         printf("No expenses recorded.\n");
         return;
@@ -192,18 +158,18 @@ void listExpenses() {
 }
 
 /*
-    saveExpensesToFile()
-    -------------------
-    Записва всички разходи във файл.
-
-    Използваме текстов файл,
-    защото е лесен за четене и дебъгване.
+    Запис във файл
 */
 void saveExpensesToFile() {
+
+    /*
+Защо използвам файл?
+За да има постоянство на данните – да не се губят при затваряне на програмата.
+    */
     FILE *file = fopen(DATA_FILE, "w");
 
     if (file == NULL) {
-        printf("Error opening file for writing!\n");
+        printf("Error opening file!\n");
         return;
     }
 
@@ -215,28 +181,23 @@ void saveExpensesToFile() {
     }
 
     fclose(file);
-    printf("Expenses saved successfully.\n");
 }
 
 /*
-    loadExpensesFromFile()
-    ---------------------
-    Зарежда разходите от файл при стартиране.
+    Зареждане от файл
 */
 void loadExpensesFromFile() {
-    FILE *file = fopen(DATA_FILE, "r");
 
     /*
-        Ако файлът не съществува,
-        това не е грешка при първо стартиране.
+Какво става ако файлът не съществува?
+Това е нормално при първо пускане. Просто не зареждаме нищо.
     */
+    FILE *file = fopen(DATA_FILE, "r");
+
     if (file == NULL) {
         return;
     }
 
-    /*
-        fscanf чете данни до края на файла.
-    */
     while (expenseCount < MAX_EXPENSES &&
            fscanf(file, "%f %s %[^\n]",
                   &expenses[expenseCount].amount,
@@ -249,42 +210,44 @@ void loadExpensesFromFile() {
 }
 
 /*
-    analyzeExpenses()
-    -----------------
-    Извършва базов анализ:
-    - обща сума
-    - средна стойност
-    - най-голям разход
+    Анализ на разходите
 */
 void analyzeExpenses() {
+
+    /*
+Минаваме през всички разходи само веднъж.
+    */
     if (expenseCount == 0) {
         printf("No expenses to analyze.\n");
         return;
     }
 
     float total = 0;
-    float maxExpense = expenses[0].amount;
+    float max = expenses[0].amount;
 
     for (int i = 0; i < expenseCount; i++) {
         total += expenses[i].amount;
 
-        if (expenses[i].amount > maxExpense) {
-            maxExpense = expenses[i].amount;
+        if (expenses[i].amount > max) {
+            max = expenses[i].amount;
         }
     }
 
-    printf("\n--- Expense Analysis ---\n");
+    printf("\n--- Analysis ---\n");
     printf("Total expenses: %.2f\n", total);
     printf("Average expense: %.2f\n", total / expenseCount);
-    printf("Highest expense: %.2f\n", maxExpense);
+    printf("Highest expense: %.2f\n", max);
 }
 
 /*
-    filterByCategory()
-    ------------------
-    Показва само разходите от дадена категория.
+    Филтриране по категория
 */
 void filterByCategory() {
+
+    /*
+Защо използвам strcmp? 
+Защото в C не можем да сравняваме низове с ==.
+    */
     char searchCategory[MAX_CATEGORY_LEN];
     int found = 0;
 

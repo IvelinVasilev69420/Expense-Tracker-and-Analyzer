@@ -1,54 +1,85 @@
-#include <stdio.h>
-#include <string.h>
-
 /*
-Защо използвах #define?
-За да не използвам "магически числа" в кода. Така ако искам промяна, я правя на едно място.
+Expense Tracker and Analyzer е конзолно приложение, което позволява на потребителя да въвежда, съхранява и анализира лични разходи.
+Всеки разход съдържа сума, категория и описание.
+Програмата предлага меню за:
+- Добавяне и преглед на разходи
+- Запазване и зареждане на данни от файл
+- Базов анализ като обща сума, среден разход и най-голям разход.
 */
-#define MAX_EXPENSES 1000
-#define MAX_CATEGORY_LEN 30
-#define MAX_DESC_LEN 100
-#define DATA_FILE "expenses.txt"
+
+#include <stdio.h>      // вход и изход (printf, scanf)
+#include <string.h>    // работа с низове (strcmp, strcspn)
 
 /*
-Защо използвах struct?
-Един разход има няколко свързани неща – сума, категория и описание. Struct ни позволява да ги държим заедно като една логическа единица.
+    ==================================================
+    КОНСТАНТИ (MACROS)
+    ==================================================
+
+    Този блок дефинира константи, които използваме в цялата програма.
+    Така кода е по-четимз лесен за промяна и избягваме "магически числа".
+*/
+#define MAX_EXPENSES 1000        // максимален брой разходи
+#define MAX_CATEGORY_LEN 30      // дължина на категория
+#define MAX_DESC_LEN 100         // дължина на описание
+#define DATA_FILE "expenses.txt" // име на файла
+
+/*
+    ==================================================
+    STRUCT Expense
+    ==================================================
+
+    Този блок дефинира структурата Expense.
+
+    Структурата описва как изглежда един разход.
+    Вместо да държим отделни променливи за сума, категория и описание, ги обединяваме в struct.
+    Това прави кода по-близък до реалния модел на данните.
 */
 typedef struct {
-    float amount;
-    char category[MAX_CATEGORY_LEN];
-    char description[MAX_DESC_LEN];
+    float amount;                         // сума на разхода
+    char category[MAX_CATEGORY_LEN];      // категория като текст
+    char description[MAX_DESC_LEN];       // описание като текст
 } Expense;
 
 /*
-Защо тези променливи са глобални?
-За да могат всички функции да имат достъп до разходите, без да ги подавам като аргументи.
-*/
-Expense expenses[MAX_EXPENSES];
-int expenseCount = 0;
+    =================================================
+    ГЛОБАЛНИ ДАННИ
+    ==================================================
 
-/* Декларации на функции */
-void addExpense();
-void listExpenses();
-void saveExpensesToFile();
-void loadExpensesFromFile();
-void analyzeExpenses();
-void filterByCategory();
+    expenses са масив от всички разходи.
+    expenseCount са колко разхода реално имаме.
+    Те са глобални, за да могат всички функции да работят с едни и същи данни.
+*/
+Expense expenses[MAX_EXPENSES];  // масив с разходи
+int expenseCount = 0;            // брой въведени разходи
 
 /*
-Каква е ролята на main()?
-Това е началната точка на програмата. Тук има меню и се управлява логиката.
+    ==================================================
+    ДЕКЛАРАЦИИ НА ФУНКЦИИ
+    ==================================================
+
+    Тук казваме на компилатора какви функции ще има по-надолу в кода.
+*/
+void addExpense();          // добавяне на разход
+void listExpenses();        // показване на разходи
+void saveExpensesToFile();  // запис във файл
+void loadExpensesFromFile();// зареждане от файл
+void analyzeExpenses();     // анализ на разходи
+void filterByCategory();    // филтриране по категория
+
+/*
+    =================================================
+    MAIN FUNCTION
+    ==================================================
+
+    Това е началната точка на програмата.
+    Тук зареждаме данните от файл, показваме меню и управляваме избора на потребителя.
 */
 int main() {
-    int choice;
+    int choice;             // избор от менюто
 
-    /*
-Защо зареждам файла в началото?
-За да не се губят данните при рестарт на програмата.
-    */
-    loadExpensesFromFile();
+    loadExpensesFromFile(); // зареждаме данни от файл
 
-    while (1) {
+    while (1) {             // безкраен цикъл
         printf("\n=== Expense Tracker and Analyzer ===\n");
         printf("1. Add new expense\n");
         printf("2. List all expenses\n");
@@ -57,36 +88,28 @@ int main() {
         printf("5. Save expenses\n");
         printf("0. Exit\n");
         printf("Choose an option: ");
-        scanf("%d", &choice);
+        scanf("%d", &choice);   // четем избора
 
-        /*
-Защо използвам switch?
-Защото менюто има фиксирани опции и switch прави кода по-четим.
-        */
-        switch (choice) {
+        switch (choice) {       // обработка на избора
             case 1:
-                addExpense();
+                addExpense();   // добавяне
                 break;
             case 2:
-                listExpenses();
+                listExpenses(); // показване
                 break;
             case 3:
-                analyzeExpenses();
+                analyzeExpenses();// анализ
                 break;
             case 4:
-                filterByCategory();
+                filterByCategory();// филтър
                 break;
             case 5:
-                saveExpensesToFile();
+                saveExpensesToFile();// запис
                 break;
             case 0:
-                /*
-Защо записвам при изход?
-За да не се загубят данните.
-                */
-                saveExpensesToFile();
+                saveExpensesToFile();// запис преди изход
                 printf("Goodbye!\n");
-                return 0;
+                return 0;       // край на програмата
             default:
                 printf("Invalid option!\n");
         }
@@ -94,62 +117,54 @@ int main() {
 }
 
 /*
-    Функция за добавяне на разход
+    ==================================================
+    addExpense()
+    ==================================================
+
+    Тази функция въвежда нов разход от потребителя и го добавя в масива expenses.
 */
 void addExpense() {
 
-    /*
-Защо проверявам expenseCount?
-За да не излезем извън границите на масива и да избегнем грешки.
-    */
-    if (expenseCount >= MAX_EXPENSES) {
+    if (expenseCount >= MAX_EXPENSES) { // проверка за препълване
         printf("Expense limit reached!\n");
-        return;
+        return;                         // излизане от функцията
     }
 
-    Expense e;
+    Expense e;                          // временен разход
 
     printf("Enter amount: ");
-    scanf("%f", &e.amount);
+    scanf("%f", &e.amount);             // въвеждаме сума
 
     printf("Enter category: ");
-    scanf("%s", e.category);
+    scanf("%s", e.category);            // въвеждаме категория
 
-    /*
-Защо използвам fgets?
-Защото позволява въвеждане на текст с интервали.
-    */
     printf("Enter description: ");
-    getchar(); // чисти входния буфер
-    fgets(e.description, MAX_DESC_LEN, stdin);
+    getchar();                          // чисти '\n'
+    fgets(e.description, MAX_DESC_LEN, stdin); // чете описание
 
-    /*
-Какво прави този ред?
-Премахва '\n', който fgets добавя.
-    */
-    e.description[strcspn(e.description, "\n")] = '\0';
+    e.description[strcspn(e.description, "\n")] = '\0'; // маха нов ред
 
-    expenses[expenseCount] = e;
-    expenseCount++;
+    expenses[expenseCount] = e;         // запис в масива
+    expenseCount++;                     // увеличаваме брояча
 
     printf("Expense added successfully.\n");
 }
 
 /*
-    Показване на всички разходи
+    ==================================================
+    listExpenses()
+    ==================================================
+
+    Тази функция показва всички въведени разходи.
 */
 void listExpenses() {
 
-    /*
-Защо проверявам дали има разходи?
-За да не обхождаме празен масив.
-    */
-    if (expenseCount == 0) {
+    if (expenseCount == 0) {            // проверка за празен списък
         printf("No expenses recorded.\n");
         return;
     }
 
-    for (int i = 0; i < expenseCount; i++) {
+    for (int i = 0; i < expenseCount; i++) { // обхождане
         printf("\nExpense #%d\n", i + 1);
         printf("Amount: %.2f\n", expenses[i].amount);
         printf("Category: %s\n", expenses[i].category);
@@ -158,44 +173,44 @@ void listExpenses() {
 }
 
 /*
-    Запис във файл
+    ==================================================
+    saveExpensesToFile()
+    ==================================================
+
+    Тази функция записва всички разходи във файл, за да се запазят.
 */
 void saveExpensesToFile() {
 
-    /*
-Защо използвам файл?
-За да има постоянство на данните – да не се губят при затваряне на програмата.
-    */
-    FILE *file = fopen(DATA_FILE, "w");
+    FILE *file = fopen(DATA_FILE, "w"); // отваряме файл за писане
 
-    if (file == NULL) {
+    if (file == NULL) {                 // проверка за грешка
         printf("Error opening file!\n");
         return;
     }
 
-    for (int i = 0; i < expenseCount; i++) {
+    for (int i = 0; i < expenseCount; i++) { // записваме всичко
         fprintf(file, "%.2f %s %s\n",
                 expenses[i].amount,
                 expenses[i].category,
                 expenses[i].description);
     }
 
-    fclose(file);
+    fclose(file);                       // затваряме файла
 }
 
 /*
-    Зареждане от файл
+    ==================================================
+    loadExpensesFromFile()
+    ==================================================
+
+    Тази функция зарежда разходите от файл при стартиране на програмата.
 */
 void loadExpensesFromFile() {
 
-    /*
-Какво става ако файлът не съществува?
-Това е нормално при първо пускане. Просто не се зарежда нищо.
-    */
-    FILE *file = fopen(DATA_FILE, "r");
+    FILE *file = fopen(DATA_FILE, "r"); // отваряме за четене
 
-    if (file == NULL) {
-        return;
+    if (file == NULL) {                 // ако няма файл
+        return;                         // просто излизаме
     }
 
     while (expenseCount < MAX_EXPENSES &&
@@ -203,32 +218,33 @@ void loadExpensesFromFile() {
                   &expenses[expenseCount].amount,
                   expenses[expenseCount].category,
                   expenses[expenseCount].description) == 3) {
-        expenseCount++;
+        expenseCount++;                 // броим заредените данни
     }
 
-    fclose(file);
+    fclose(file);                       // затваряме файла
 }
 
 /*
-    Анализ на разходите
+    ==================================================
+    analyzeExpenses()
+    ==================================================
+
+    Тази функция прави базов анализ на обща сума, средна стойност и най-голям разход.
 */
 void analyzeExpenses() {
 
-    /*
-    Минаваме през всички разходи само веднъж.
-    */
-    if (expenseCount == 0) {
+    if (expenseCount == 0) {            // няма какво да анализираме
         printf("No expenses to analyze.\n");
         return;
     }
 
-    float total = 0;
-    float max = expenses[0].amount;
+    float total = 0;                    // обща сума
+    float max = expenses[0].amount;     // най-голям разход
 
-    for (int i = 0; i < expenseCount; i++) {
-        total += expenses[i].amount;
+    for (int i = 0; i < expenseCount; i++) { // обхождане
+        total += expenses[i].amount;    // събиране
 
-        if (expenses[i].amount > max) {
+        if (expenses[i].amount > max) { // проверка за максимум
             max = expenses[i].amount;
         }
     }
@@ -240,29 +256,29 @@ void analyzeExpenses() {
 }
 
 /*
-    Филтриране по категория
+    ==================================================
+    filterByCategory()
+    ==================================================
+
+    Тази функция показва само разходите от определена категория.
 */
 void filterByCategory() {
 
-    /*
-Защо използвам strcmp? 
-Защото в C не можем да сравняваме низове с ==.
-    */
-    char searchCategory[MAX_CATEGORY_LEN];
-    int found = 0;
+    char searchCategory[MAX_CATEGORY_LEN]; // търсена категория
+    int found = 0;                         // флаг за резултат
 
     printf("Enter category: ");
-    scanf("%s", searchCategory);
+    scanf("%s", searchCategory);           // въвеждаме категория
 
     for (int i = 0; i < expenseCount; i++) {
-        if (strcmp(expenses[i].category, searchCategory) == 0) {
+        if (strcmp(expenses[i].category, searchCategory) == 0) { // сравнение
             printf("\nAmount: %.2f\n", expenses[i].amount);
             printf("Description: %s\n", expenses[i].description);
             found = 1;
         }
     }
 
-    if (!found) {
+    if (!found) {                          // ако няма резултат
         printf("No expenses found for this category.\n");
     }
 }

@@ -18,10 +18,10 @@ Expense Tracker and Analyzer е конзолно приложение, коет�
     Този блок дефинира константи, които използваме в цялата програма.
     Така кода е по-четим, лесен за промяна и избягваме "магически числа".
 */
-#define MAX_EXPENSES 1000        // максимален брой разходи
+#define MAX_EXPENSES 1000        // максимален брой разходи (елементи в масива)
 #define MAX_CATEGORY_LEN 30      // дължина на категория
 #define MAX_DESC_LEN 100         // дължина на описание
-#define DATA_FILE "expenses.txt" // име на файла
+#define DATA_FILE "expenses.csv" // име на файла
 
 /*
     ==================================================
@@ -37,6 +37,7 @@ typedef struct {
     float amount;                         // сума на разхода
     char category[MAX_CATEGORY_LEN];      // категория като текст
     char description[MAX_DESC_LEN];       // описание като текст
+    bool deleted;                         // изтрит ли е този запис
 } Expense;
 
 /*
@@ -64,6 +65,8 @@ void saveExpensesToFile();  // запис във файл
 void loadExpensesFromFile();// зареждане от файл
 void analyzeExpenses();     // анализ на разходи
 void filterByCategory();    // филтриране по категория
+void deleteExpense();       // изтриване на разход
+void updateExpense();       // редакция на разход
 
 /*
     =================================================
@@ -78,13 +81,15 @@ int main() {
 
     loadExpensesFromFile(); // зареждаме данни от файл
 
-    while (1) {             // безкраен цикъл
+    while (true) {             // безкраен цикъл
         printf("\n=== Expense Tracker and Analyzer ===\n");
         printf("1. Add new expense\n");
         printf("2. List all expenses\n");
         printf("3. Analyze expenses\n");
         printf("4. Filter by category\n");
         printf("5. Save expenses\n");
+        printf("6. Delete expense\n");
+        printf("7. Update expense\n");
         printf("0. Exit\n");
         printf("Choose an option: ");
         scanf("%d", &choice);   // четем избора
@@ -104,6 +109,12 @@ int main() {
                 break;
             case 5:
                 saveExpensesToFile();// запис
+                break;
+            case 6:
+                deleteExpense();// триене
+                break;
+            case 7:
+                updateExpense();// коригиране
                 break;
             case 0:
                 saveExpensesToFile();// запис преди изход
@@ -130,6 +141,7 @@ void addExpense() {
     }
 
     Expense e;                          // временен разход
+    e.deleted = false;
 
     printf("Enter amount: ");
     scanf("%f", &e.amount);             // въвеждаме сума
@@ -138,10 +150,7 @@ void addExpense() {
     scanf("%s", e.category);            // въвеждаме категория
 
     printf("Enter description: ");
-    getchar();                          // чисти '\n'
-    fgets(e.description, MAX_DESC_LEN, stdin); // чете описание
-
-    e.description[strcspn(e.description, "\n")] = '\0'; // маха нов ред
+    scanf("%s", e.description);            // въвеждаме категория
 
     expenses[expenseCount] = e;         // запис в масива
     expenseCount++;                     // увеличаваме брояча
@@ -164,6 +173,9 @@ void listExpenses() {
     }
 
     for (int i = 0; i < expenseCount; i++) { // обхождане
+        if (expenses[i].deleted) {
+            continue;
+        }
         printf("\nExpense #%d\n", i + 1);
         printf("Amount: %.2f\n", expenses[i].amount);
         printf("Category: %s\n", expenses[i].category);
@@ -187,11 +199,15 @@ void saveExpensesToFile() {
         return;
     }
 
-    for (int i = 0; i < expenseCount; i++) { // записваме всичко
-        fprintf(file, "%.2f %s %s\n",
+    for (int i = 0; i < expenseCount; i++) {
+        if (expenses[i].deleted) {
+            continue;
+        }
+        fprintf(file, "%.2f|%s|%s\n",
                 expenses[i].amount,
                 expenses[i].category,
                 expenses[i].description);
+        // записваме всичко
     }
 
     fclose(file);                       // затваряме файла
@@ -212,12 +228,15 @@ void loadExpensesFromFile() {
         return;                         // просто излизаме
     }
 
+    // Докато текущият брояч expenseCount е по-малък от глобално определеният лимит
+    // и докато всеки изчетен ред от файла може да бъде разделен на три полета от данни
+    // (които се попълват в масива expenses, докато се четат)
     while (expenseCount < MAX_EXPENSES &&
-           fscanf(file, "%f %s %[^\n]",
+           fscanf(file, "%f|%[^|]|%[^\n]",
                   &expenses[expenseCount].amount,
                   expenses[expenseCount].category,
                   expenses[expenseCount].description) == 3) {
-        expenseCount++;                 // броим заредените данни
+        expenseCount++;                 // увеличаваме брояча
     }
 
     fclose(file);                       // затваряме файла
@@ -239,19 +258,28 @@ void analyzeExpenses() {
 
     float total = 0;                    // обща сума
     float max = expenses[0].amount;     // най-голям разход
+    float min = expenses[0].amount;     // най-малък разход
 
     for (int i = 0; i < expenseCount; i++) { // обхождане
+        if (expenses[i].deleted) {
+            continue;
+        }
         total += expenses[i].amount;    // събиране
 
         if (expenses[i].amount > max) { // проверка за максимум
             max = expenses[i].amount;
+        }
+
+        if (expenses[i].amount < min) {
+            min = expenses[i].amount;
         }
     }
 
     printf("\n--- Analysis ---\n");
     printf("Total expenses: %.2f\n", total);
     printf("Average expense: %.2f\n", total / expenseCount);
-    printf("Highest expense: %.2f\n", max);
+    printf("Largest expense: %.2f\n", max);
+    printf("Smallest expense: %.2f\n", min);
 }
 
 /*
@@ -264,20 +292,70 @@ void analyzeExpenses() {
 void filterByCategory() {
 
     char searchCategory[MAX_CATEGORY_LEN]; // търсена категория
-    int found = 0;                         // флаг за резултат
+    bool atLeastOneMatchFound = false;                         // флаг за резултат
 
     printf("Enter category: ");
     scanf("%s", searchCategory);           // въвеждаме категория
 
     for (int i = 0; i < expenseCount; i++) {
+        if (expenses[i].deleted) {
+            continue;
+        }
         if (strcmp(expenses[i].category, searchCategory) == 0) { // сравнение
             printf("\nAmount: %.2f\n", expenses[i].amount);
             printf("Description: %s\n", expenses[i].description);
-            found = 1;
+            atLeastOneMatchFound = true;
         }
     }
 
-    if (!found) {                          // ако няма резултат
+    if (!atLeastOneMatchFound) {                          // ако няма резултат
         printf("No expenses found for this category.\n");
     }
+}
+
+void deleteExpense() {
+    //Отпечатай expenses
+    int choice;
+    listExpenses();
+    //User input on index for deletion
+    printf("\nPlease enter the expense number (%d - %d):", 1, expenseCount);
+    scanf("%d", &choice);
+    //Check that input index is between 0 and expenseCount - print error if not
+    if (choice < 1 || choice > expenseCount) {
+        printf("\nERROR: Invalid number! Expected between %d - %d\n", 1, expenseCount);
+        return;
+    }
+    //Mark array element at this index as deleted
+    expenses[choice-1].deleted = true;
+}
+
+void updateExpense() {
+    //Отпечатай expenses
+    //User input for update
+    //Check whether input is valid
+    //User input for new expense
+    int choice;
+    listExpenses();
+    printf("\nPlease enter the expense you wish to update (%d - %d):", 1, expenseCount);
+    scanf("%d", &choice);
+    if (choice <1 || choice > expenseCount) {
+        printf("\nERROR: Invalid number! Expected between %d - %d\n", 1, expenseCount);
+        return;
+    }
+    //Assign the new expense in expenses array to the user chosen index
+    Expense e;                          // временен разход
+    e.deleted = false;
+    printf("Enter amount: ");
+    scanf("%f", &e.amount);             // въвеждаме сума
+
+    printf("Enter category: ");
+    scanf("%s", e.category);            // въвеждаме категория
+
+    printf("Enter description: ");
+    getchar();                          // чисти '\n'
+    fgets(e.description, MAX_DESC_LEN, stdin); // чете описание
+
+    e.description[strcspn(e.description, "\n")] = '\0'; // маха нов ред
+
+    expenses[choice-1] = e;         // запис в масива
 }
